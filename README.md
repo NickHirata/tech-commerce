@@ -7,7 +7,7 @@
 
 ### 📌 Resumo
 
-O **TechCommerce Ecosystem** é uma plataforma de microserviços distribuídos pronta para produção. Ela foi projetada para demonstrar práticas modernas de engenharia de software, padrões arquiteturais escaláveis e infraestrutura Cloud-Native — **sem qualquer custo de hospedagem ou execução em nuvem**.
+O **TechCommerce Ecosystem** é uma plataforma de microserviços distribuídos pronta para produção. Ela foi projetada para demonstrar práticas modernas de engenharia de software, padrões arquiteturais escaláveis e infraestrutura Cloud-Native.
 
 O sistema gerencia todo o ciclo de vida de um e-commerce de ponta a ponta: autenticação de usuários, gerenciamento de catálogo, rastreamento de estoque em tempo real, carrinhos de compras de alta performance, orquestração de pedidos via mensagens baseadas em eventos e processamento resiliente de webhooks de pagamento.
 
