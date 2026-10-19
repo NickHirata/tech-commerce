@@ -3,6 +3,8 @@ package com.br.techcommerce.orderservice.controller;
 import com.br.techcommerce.orderservice.dto.OrderRequest;
 import com.br.techcommerce.orderservice.dto.OrderResponse;
 import com.br.techcommerce.orderservice.dto.OrderStatusRequest;
+import com.br.techcommerce.orderservice.dto.CheckoutRequest;
+import com.br.techcommerce.orderservice.service.CheckoutService;
 import com.br.techcommerce.orderservice.service.OrderService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,13 +24,19 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CheckoutService checkoutService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, CheckoutService checkoutService) {
         this.orderService = orderService;
+        this.checkoutService = checkoutService;
     }
 
     @PostMapping
     public ResponseEntity<OrderResponse> create(@RequestBody OrderRequest request) {
+        if (request.fromCart()) {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(checkoutService.checkout(request.userId(), new CheckoutRequest(request.items())));
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request));
     }
 

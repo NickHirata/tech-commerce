@@ -7,5 +7,9 @@ import java.util.UUID;
 /**
  * DTO for creating an {@link com.br.techcommerce.orderservice.entity.Order}.
  */
-public record OrderRequest(UUID userId, List<OrderItemRequest> items) implements Serializable {
+public record OrderRequest(UUID userId, List<OrderItemRequest> items, boolean fromCart) implements Serializable {
+
+    public OrderRequest(UUID userId, List<OrderItemRequest> items) {
+        this(userId, items, false);
+    }
 }
