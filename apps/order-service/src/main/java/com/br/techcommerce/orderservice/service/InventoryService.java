@@ -2,18 +2,20 @@ package com.br.techcommerce.orderservice.service;
 
 import com.br.techcommerce.orderservice.dto.InventoryRequest;
 import com.br.techcommerce.orderservice.dto.InventoryResponse;
+import com.br.techcommerce.orderservice.application.exception.ConflictException;
+import com.br.techcommerce.orderservice.application.exception.InvalidRequestException;
+import com.br.techcommerce.orderservice.application.exception.ResourceNotFoundException;
 import com.br.techcommerce.orderservice.entity.Inventory;
-import com.br.techcommerce.orderservice.repository.InventoryRepository;
-import org.springframework.http.HttpStatus;
+import com.br.techcommerce.orderservice.port.in.InventoryOperations;
+import com.br.techcommerce.orderservice.port.out.InventoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Service
-public class InventoryService {
+public class InventoryService implements InventoryOperations {
 
     private final InventoryRepository inventoryRepository;
 
@@ -22,33 +24,36 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public InventoryResponse findByProductId(UUID productId) {
         return toResponse(getByProductId(productId));
     }
 
     /** Applies a delta to the stock: positive adds, negative removes. */
     @Transactional
+    @Override
     public InventoryResponse adjustStock(UUID productId, InventoryRequest request) {
         if (request == null || request.quantity() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "quantity is required");
+            throw new InvalidRequestException("quantity is required");
         }
         Inventory inventory = getByProductId(productId);
-        applyDelta(inventory, request.quantity());
+        changeStock(inventory, request.quantity());
         return toResponse(inventoryRepository.save(inventory));
     }
 
     /** Shared with OrderService to reserve/release stock. */
     @Transactional
-    public void applyDelta(UUID productId, int delta) {
+    @Override
+    public void changeStock(UUID productId, int quantityChange) {
         Inventory inventory = getByProductId(productId);
-        applyDelta(inventory, delta);
+        changeStock(inventory, quantityChange);
         inventoryRepository.save(inventory);
     }
 
-    private void applyDelta(Inventory inventory, int delta) {
-        int newQuantity = inventory.getQuantity() + delta;
+    private void changeStock(Inventory inventory, int quantityChange) {
+        int newQuantity = inventory.getQuantity() + quantityChange;
         if (newQuantity < 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Insufficient stock");
+            throw new ConflictException("Insufficient stock");
         }
         inventory.setQuantity(newQuantity);
         inventory.setUpdatedAt(OffsetDateTime.now());
@@ -56,7 +61,7 @@ public class InventoryService {
 
     private Inventory getByProductId(UUID productId) {
         return inventoryRepository.findByProductId(productId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inventory not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory not found"));
     }
 
     private InventoryResponse toResponse(Inventory inventory) {

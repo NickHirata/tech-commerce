@@ -5,17 +5,19 @@ import com.br.techcommerce.orderservice.dto.OrderItemResponse;
 import com.br.techcommerce.orderservice.dto.OrderRequest;
 import com.br.techcommerce.orderservice.dto.OrderResponse;
 import com.br.techcommerce.orderservice.dto.OrderStatusRequest;
+import com.br.techcommerce.orderservice.application.exception.ConflictException;
+import com.br.techcommerce.orderservice.application.exception.InvalidRequestException;
+import com.br.techcommerce.orderservice.application.exception.ResourceNotFoundException;
 import com.br.techcommerce.orderservice.entity.Order;
 import com.br.techcommerce.orderservice.entity.OrderItem;
 import com.br.techcommerce.orderservice.entity.OrderStatus;
 import com.br.techcommerce.orderservice.entity.Product;
-import com.br.techcommerce.orderservice.repository.OrderRepository;
-import com.br.techcommerce.orderservice.repository.ProductRepository;
-import com.br.techcommerce.orderservice.repository.UserRepository;
-import org.springframework.http.HttpStatus;
+import com.br.techcommerce.orderservice.port.in.InventoryOperations;
+import com.br.techcommerce.orderservice.port.out.OrderRepository;
+import com.br.techcommerce.orderservice.port.out.ProductRepository;
+import com.br.techcommerce.orderservice.port.out.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -28,10 +30,10 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
-    private final InventoryService inventoryService;
+    private final InventoryOperations inventoryService;
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository,
-                        UserRepository userRepository, InventoryService inventoryService) {
+                        UserRepository userRepository, InventoryOperations inventoryService) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
@@ -41,10 +43,10 @@ public class OrderService {
     @Transactional
     public OrderResponse create(OrderRequest request) {
         if (request == null || request.userId() == null || request.items() == null || request.items().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId and at least one item are required");
+            throw new InvalidRequestException("userId and at least one item are required");
         }
         if (!userRepository.existsById(request.userId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+            throw new ResourceNotFoundException("User not found");
         }
 
         Order order = new Order();
@@ -55,15 +57,15 @@ public class OrderService {
         BigDecimal total = BigDecimal.ZERO;
         for (OrderItemRequest itemRequest : request.items()) {
             if (itemRequest.productId() == null || itemRequest.quantity() == null || itemRequest.quantity() <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each item needs productId and quantity > 0");
+                throw new InvalidRequestException("Each item needs productId and quantity > 0");
             }
             Product product = productRepository.findById(itemRequest.productId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
             if (!Boolean.TRUE.equals(product.getActive())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Product is inactive: " + product.getId());
+                throw new ConflictException("Product is inactive: " + product.getId());
             }
 
-            inventoryService.applyDelta(product.getId(), -itemRequest.quantity());
+            inventoryService.changeStock(product.getId(), -itemRequest.quantity());
 
             OrderItem item = new OrderItem();
             item.setProduct(product);
@@ -94,10 +96,10 @@ public class OrderService {
     public OrderResponse cancel(UUID id) {
         Order order = getOrder(id);
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order is already cancelled");
+            throw new ConflictException("Order is already cancelled");
         }
         if (order.getStatus() == OrderStatus.SHIPPED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Shipped orders cannot be cancelled");
+            throw new ConflictException("Shipped orders cannot be cancelled");
         }
         releaseStock(order);
         order.setStatus(OrderStatus.CANCELLED);
@@ -107,14 +109,14 @@ public class OrderService {
     @Transactional
     public OrderResponse updateStatus(UUID id, OrderStatusRequest request) {
         if (request == null || request.status() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "status is required");
+            throw new InvalidRequestException("status is required");
         }
         if (request.status() == OrderStatus.CANCELLED) {
             return cancel(id);
         }
         Order order = getOrder(id);
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cancelled orders cannot change status");
+            throw new ConflictException("Cancelled orders cannot change status");
         }
         order.setStatus(request.status());
         return toResponse(orderRepository.save(order));
@@ -122,13 +124,13 @@ public class OrderService {
 
     private void releaseStock(Order order) {
         for (OrderItem item : order.getItems()) {
-            inventoryService.applyDelta(item.getProduct().getId(), item.getQuantity());
+            inventoryService.changeStock(item.getProduct().getId(), item.getQuantity());
         }
     }
 
     private Order getOrder(UUID id) {
         return orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
     private OrderResponse toResponse(Order order) {

@@ -2,14 +2,15 @@ package com.br.techcommerce.orderservice.service;
 
 import com.br.techcommerce.orderservice.dto.ProductRequest;
 import com.br.techcommerce.orderservice.dto.ProductResponse;
+import com.br.techcommerce.orderservice.application.exception.ConflictException;
+import com.br.techcommerce.orderservice.application.exception.InvalidRequestException;
+import com.br.techcommerce.orderservice.application.exception.ResourceNotFoundException;
 import com.br.techcommerce.orderservice.entity.Inventory;
 import com.br.techcommerce.orderservice.entity.Product;
-import com.br.techcommerce.orderservice.repository.InventoryRepository;
-import com.br.techcommerce.orderservice.repository.ProductRepository;
-import org.springframework.http.HttpStatus;
+import com.br.techcommerce.orderservice.port.out.InventoryRepository;
+import com.br.techcommerce.orderservice.port.out.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -30,7 +31,7 @@ public class ProductService {
     public ProductResponse create(ProductRequest request) {
         validate(request);
         if (productRepository.existsBySku(request.sku())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "SKU already registered");
+            throw new ConflictException("SKU already registered");
         }
 
         Product product = new Product();
@@ -66,7 +67,7 @@ public class ProductService {
         validate(request);
         Product product = getProduct(id);
         if (!product.getSku().equals(request.sku()) && productRepository.existsBySku(request.sku())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "SKU already registered");
+            throw new ConflictException("SKU already registered");
         }
         apply(product, request);
         if (request.active() != null) {
@@ -84,13 +85,13 @@ public class ProductService {
 
     private void validate(ProductRequest request) {
         if (request == null || isBlank(request.name()) || isBlank(request.sku()) || request.price() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name, sku and price are required");
+            throw new InvalidRequestException("name, sku and price are required");
         }
         if (request.price().signum() < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "price must not be negative");
+            throw new InvalidRequestException("price must not be negative");
         }
         if (request.initialStock() != null && request.initialStock() < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "initialStock must not be negative");
+            throw new InvalidRequestException("initialStock must not be negative");
         }
     }
 
@@ -107,7 +108,7 @@ public class ProductService {
 
     private Product getProduct(UUID id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     }
 
     private Integer stockOf(UUID productId) {
