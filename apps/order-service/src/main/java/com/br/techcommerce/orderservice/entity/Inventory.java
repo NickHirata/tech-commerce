@@ -16,7 +16,7 @@ import java.util.UUID;
 @Table(name = "inventories")
 public class Inventory {
     @Id
-    @ColumnDefault("uuid_generate_v4()")
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
     private UUID id;
 
