@@ -64,20 +64,40 @@ public class OrderService {
             if (!Boolean.TRUE.equals(product.getActive())) {
                 throw new ConflictException("Product is inactive: " + product.getId());
             }
-
-            inventoryService.changeStock(product.getId(), -itemRequest.quantity());
-
             OrderItem item = new OrderItem();
             item.setProduct(product);
             item.setQuantity(itemRequest.quantity());
             item.setUnitPrice(product.getPrice());
             order.addItem(item);
-
             total = total.add(product.getPrice().multiply(BigDecimal.valueOf(itemRequest.quantity())));
         }
         order.setTotalAmount(total);
+        Order savedOrder = orderRepository.save(order);
+        orderCreatedEventPublisher.publish(new OrderCreatedEvent(savedOrder.getId()));
+        return toResponse(savedOrder);
+    }
 
-        return toResponse(orderRepository.save(order));
+    @Transactional
+    @Override
+    public void reserveStock(UUID orderId) {
+        Order order = getOrder(orderId);
+        if (order.getStatus() != OrderStatus.PENDING) {
+            return;
+        }
+        for (OrderItem item : order.getItems()) {
+            inventoryService.changeStock(item.getProduct().getId(), -item.getQuantity());
+        }
+        changeStatus(order, OrderStatus.CONFIRMED);
+    }
+
+    @Transactional
+    @Override
+    public void failStockReservation(UUID orderId) {
+        Order order = getOrder(orderId);
+        if (order.getStatus() == OrderStatus.PENDING) {
+            changeStatus(order, OrderStatus.CANCELLED);
+        }
+    }
     }
 
     @Transactional(readOnly = true)
