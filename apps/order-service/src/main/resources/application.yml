@@ -1,6 +1,9 @@
 server:
   port: 8082
 
+webhooks:
+  secret: ${WEBHOOK_SECRET:}
+
 spring:
   application:
     name: order-service

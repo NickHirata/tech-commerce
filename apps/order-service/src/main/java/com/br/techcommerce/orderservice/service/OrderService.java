@@ -1,19 +1,24 @@
 package com.br.techcommerce.orderservice.service;
 
+import com.br.techcommerce.orderservice.application.event.OrderCreatedEvent;
+import com.br.techcommerce.orderservice.application.event.OrderStatusChangedEvent;
+import com.br.techcommerce.orderservice.application.exception.ConflictException;
+import com.br.techcommerce.orderservice.application.exception.InvalidRequestException;
+import com.br.techcommerce.orderservice.application.exception.ResourceNotFoundException;
 import com.br.techcommerce.orderservice.dto.OrderItemRequest;
 import com.br.techcommerce.orderservice.dto.OrderItemResponse;
 import com.br.techcommerce.orderservice.dto.OrderRequest;
 import com.br.techcommerce.orderservice.dto.OrderResponse;
 import com.br.techcommerce.orderservice.dto.OrderStatusRequest;
-import com.br.techcommerce.orderservice.application.exception.ConflictException;
-import com.br.techcommerce.orderservice.application.exception.InvalidRequestException;
-import com.br.techcommerce.orderservice.application.exception.ResourceNotFoundException;
 import com.br.techcommerce.orderservice.entity.Order;
 import com.br.techcommerce.orderservice.entity.OrderItem;
 import com.br.techcommerce.orderservice.entity.OrderStatus;
 import com.br.techcommerce.orderservice.entity.Product;
 import com.br.techcommerce.orderservice.port.in.InventoryOperations;
+import com.br.techcommerce.orderservice.port.in.OrderStockReservationUseCase;
+import com.br.techcommerce.orderservice.port.out.OrderCreatedEventPublisher;
 import com.br.techcommerce.orderservice.port.out.OrderRepository;
+import com.br.techcommerce.orderservice.port.out.OrderStatusEventPublisher;
 import com.br.techcommerce.orderservice.port.out.ProductRepository;
 import com.br.techcommerce.orderservice.port.out.UserRepository;
 import org.springframework.stereotype.Service;
@@ -25,18 +30,23 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-public class OrderService {
-
+public class OrderService implements OrderStockReservationUseCase {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final OrderCreatedEventPublisher orderCreatedEventPublisher;
+    private final OrderStatusEventPublisher orderStatusEventPublisher;
     private final InventoryOperations inventoryService;
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository,
-                        UserRepository userRepository, InventoryOperations inventoryService) {
+                        UserRepository userRepository, OrderCreatedEventPublisher orderCreatedEventPublisher,
+                        OrderStatusEventPublisher orderStatusEventPublisher,
+                        InventoryOperations inventoryService) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.orderCreatedEventPublisher = orderCreatedEventPublisher;
+        this.orderStatusEventPublisher = orderStatusEventPublisher;
         this.inventoryService = inventoryService;
     }
 
@@ -48,12 +58,10 @@ public class OrderService {
         if (!userRepository.existsById(request.userId())) {
             throw new ResourceNotFoundException("User not found");
         }
-
         Order order = new Order();
         order.setUserId(request.userId());
         order.setStatus(OrderStatus.PENDING);
         order.setCreatedAt(OffsetDateTime.now());
-
         BigDecimal total = BigDecimal.ZERO;
         for (OrderItemRequest itemRequest : request.items()) {
             if (itemRequest.productId() == null || itemRequest.quantity() == null || itemRequest.quantity() <= 0) {
@@ -98,6 +106,29 @@ public class OrderService {
             changeStatus(order, OrderStatus.CANCELLED);
         }
     }
+
+    @Transactional
+    public OrderResponse markPaymentApproved(UUID orderId) {
+        Order order = getOrder(orderId);
+        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.SHIPPED) {
+            return toResponse(order);
+        }
+        if (order.getStatus() != OrderStatus.CONFIRMED) {
+            throw new ConflictException("Payment can only be approved for a confirmed order");
+        }
+        return toResponse(changeStatus(order, OrderStatus.PAID));
+    }
+
+    @Transactional
+    public OrderResponse markProductDispatched(UUID orderId) {
+        Order order = getOrder(orderId);
+        if (order.getStatus() == OrderStatus.SHIPPED) {
+            return toResponse(order);
+        }
+        if (order.getStatus() != OrderStatus.PAID) {
+            throw new ConflictException("An order can only be dispatched after payment is approved");
+        }
+        return toResponse(changeStatus(order, OrderStatus.SHIPPED));
     }
 
     @Transactional(readOnly = true)
@@ -121,9 +152,8 @@ public class OrderService {
         if (order.getStatus() == OrderStatus.SHIPPED) {
             throw new ConflictException("Shipped orders cannot be cancelled");
         }
-        releaseStock(order);
-        order.setStatus(OrderStatus.CANCELLED);
-        return toResponse(orderRepository.save(order));
+        if (order.getStatus() != OrderStatus.PENDING) releaseStock(order);
+        return toResponse(changeStatus(order, OrderStatus.CANCELLED));
     }
 
     @Transactional
@@ -138,8 +168,17 @@ public class OrderService {
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new ConflictException("Cancelled orders cannot change status");
         }
-        order.setStatus(request.status());
-        return toResponse(orderRepository.save(order));
+        return toResponse(changeStatus(order, request.status()));
+    }
+
+    private Order changeStatus(Order order, OrderStatus newStatus) {
+        if (order.getStatus() == newStatus) {
+            return order;
+        }
+        order.setStatus(newStatus);
+        Order savedOrder = orderRepository.save(order);
+        orderStatusEventPublisher.publish(new OrderStatusChangedEvent(savedOrder.getId(), newStatus));
+        return savedOrder;
     }
 
     private void releaseStock(Order order) {
