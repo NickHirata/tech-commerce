@@ -9,3 +9,37 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:techuser}
     password: ${RABBITMQ_PASSWORD:techpassword}
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/techcommerce_db}
+    username: ${NOTIFICATION_DB_USERNAME:techuser}
+    password: ${NOTIFICATION_DB_PASSWORD:techpassword}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 5000
+
+notifications:
+  email:
+    enabled: ${NOTIFICATIONS_EMAIL_ENABLED:false}
+    from: ${NOTIFICATIONS_EMAIL_FROM:no-reply@techcommerce.local}
+  whatsapp:
+    enabled: ${NOTIFICATIONS_WHATSAPP_ENABLED:false}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    graph-api-version: ${WHATSAPP_GRAPH_API_VERSION:v23.0}
+    language: ${WHATSAPP_TEMPLATE_LANGUAGE:pt_BR}
+    confirmed-template: ${WHATSAPP_CONFIRMED_TEMPLATE:order_confirmed}
+    cancelled-template: ${WHATSAPP_CANCELLED_TEMPLATE:order_cancelled}
