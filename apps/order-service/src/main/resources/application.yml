@@ -24,6 +24,10 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:techuser}
     password: ${RABBITMQ_PASSWORD:techpassword}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 
   jpa:
     hibernate:
@@ -43,3 +47,6 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
+
+outbox:
+  publish-interval-ms: ${OUTBOX_PUBLISH_INTERVAL_MS:1000}

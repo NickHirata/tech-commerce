@@ -177,7 +177,10 @@ public class OrderService implements OrderStockReservationUseCase {
         }
         order.setStatus(newStatus);
         Order savedOrder = orderRepository.save(order);
-        orderStatusEventPublisher.publish(new OrderStatusChangedEvent(savedOrder.getId(), newStatus));
+        var user = userRepository.findById(savedOrder.getUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        orderStatusEventPublisher.publish(new OrderStatusChangedEvent(UUID.randomUUID(), savedOrder.getId(), newStatus,
+                user.getName(), user.getEmail(), user.getPhone(), user.isWhatsappOptIn()));
         return savedOrder;
     }
 
