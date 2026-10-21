@@ -10,7 +10,7 @@ spring:
     username: ${RABBITMQ_USERNAME:techuser}
     password: ${RABBITMQ_PASSWORD:techpassword}
   datasource:
-    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/techcommerce_db}
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/notification_db}
     username: ${NOTIFICATION_DB_USERNAME:techuser}
     password: ${NOTIFICATION_DB_PASSWORD:techpassword}
     driver-class-name: org.postgresql.Driver
@@ -33,7 +33,7 @@ spring:
 
 notifications:
   email:
-    enabled: ${NOTIFICATIONS_EMAIL_ENABLED:false}
+    enabled: ${NOTIFICATIONS_EMAIL_ENABLED:true}
     from: ${NOTIFICATIONS_EMAIL_FROM:no-reply@techcommerce.local}
   whatsapp:
     enabled: ${NOTIFICATIONS_WHATSAPP_ENABLED:false}

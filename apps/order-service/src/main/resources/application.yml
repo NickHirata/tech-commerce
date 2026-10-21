@@ -9,9 +9,9 @@ spring:
     name: order-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/techcommerce_db
-    username: techuser
-    password: techpassword
+    url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/techcommerce_db}
+    username: ${ORDER_DB_USERNAME:techuser}
+    password: ${ORDER_DB_PASSWORD:techpassword}
     driver-class-name: org.postgresql.Driver
 
   data:
@@ -32,10 +32,10 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
 
   flyway:
     enabled: true

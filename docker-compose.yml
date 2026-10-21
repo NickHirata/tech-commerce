@@ -12,6 +12,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U techuser -d techcommerce_db"]
       interval: 5s
@@ -59,7 +60,7 @@ services:
     ports:
       - "4566:4566" # LocalStack Gateway
     environment:
-      - SERVICES=s3,sqs,sns
+      - LOCALSTACK_AUTH_TOKEN=ls-duZo2750-3630-mayO-mEyI-wEkuTIMUeb4b
       - AWS_DEFAULT_REGION=us-east-1
     volumes:
       - localstack_data:/var/lib/localstack
